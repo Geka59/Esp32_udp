@@ -78,6 +78,16 @@ uint32_t tmr_mp;
 WiFiUDP udp;
 const int localPort = 12345; // Порт для приема UDP пакетов
 
+// Переменные для автономного режима
+bool autonomousMode = false;
+uint32_t autonomousStartTime = 0;
+bool climbingDetected = false;
+uint32_t climbingStartTime = 0;
+const float CLIMB_THRESHOLD = 20.0;  // Пороговый угол в градусах
+const uint32_t INITIAL_MOVE_TIME = 5000;  // 5 секунд начального движения
+const uint32_t CLIMB_CHECK_TIME = 500;  // 500 мс проверки окончания подъема
+const uint32_t MAX_CLIMB_TIME = 10000;  // 10 секунд максимального подъема
+
 byte calculate_crc(byte* data, int len) {
     byte crc = 0;
     for (int i = 0; i < len; i++) {
@@ -285,28 +295,79 @@ void loop() {
     lift_servo.write(lift_servo_angle);  
     //Serial.println(packedShoulder);
     rotate_grip_servo.write(rotate_grip_angle);
-    if (millis() - tmr_mp >= 25) {  // таймер на 11 мс (на всякий случай)
-    if (mpu.dmpGetCurrentFIFOPacket(fifoBuffer)) {
-      // переменные для расчёта (ypr можно вынести в глобал)
-      Quaternion q;
-      VectorFloat gravity;
-      float ypr[3];
 
-      // расчёты
-      mpu.dmpGetQuaternion(&q, fifoBuffer);
-      mpu.dmpGetGravity(&gravity, &q);
-      mpu.dmpGetYawPitchRoll(ypr, &q, &gravity);
+    
+    if (millis() - tmr_mp >= 25) {
+        if (mpu.dmpGetCurrentFIFOPacket(fifoBuffer)) {
+            Quaternion q;
+            VectorFloat gravity;
+            float ypr[3];
 
-      Serial.print(degrees(ypr[0])); // вокруг оси Z
-      Serial.print(',');
-      Serial.print(degrees(ypr[1])); // вокруг оси Y
-      Serial.print(',');
-      Serial.print(degrees(ypr[2])); // вокруг оси X
-      Serial.println();
+            mpu.dmpGetQuaternion(&q, fifoBuffer);
+            mpu.dmpGetGravity(&gravity, &q);
+            mpu.dmpGetYawPitchRoll(ypr, &q, &gravity);
 
-      tmr_mp = millis();  // сброс таймера
+            float currentAngle = degrees(ypr[1]);
+            
+            // Проверка угла в автономном режиме
+            if (autonomousMode) {
+                if (!climbingDetected && currentAngle > CLIMB_THRESHOLD) {
+                    climbingDetected = true;
+                    climbingStartTime = millis();
+                } else if (climbingDetected) {
+                    if (currentAngle < CLIMB_THRESHOLD) {
+                        uint32_t timeBelowThreshold = millis();
+                        if (timeBelowThreshold - climbingStartTime > CLIMB_CHECK_TIME) {
+                            autonomousMode = false;  // Завершаем подъем
+                        }
+                    }
+                }
+            }
+
+            Serial.print(currentAngle);
+            Serial.print(',');
+            tmr_mp = millis();
+        }
     }
-  }
 
-   
+    if (y_button && (millis() - lastButtonPress > DEBOUNCE_DELAY)) {
+        lastButtonPress = millis();
+        autonomousMode = !autonomousMode;
+        if (autonomousMode) {
+            autonomousStartTime = millis();
+            climbingDetected = false;
+            climbingStartTime = 0;
+        }
+    }
+
+    // Автономный режим
+    if (autonomousMode) {
+        uint32_t currentTime = millis();
+        
+        if (!climbingDetected) {
+            // Начальное движение
+            if (currentTime - autonomousStartTime < INITIAL_MOVE_TIME) {
+                digitalWrite(M_L_INA, HIGH);
+                digitalWrite(M_L_INB, LOW);
+                digitalWrite(M_R_INA, HIGH);
+                digitalWrite(M_R_INB, LOW);
+                analogWrite(M_L_PWM, 200);
+                analogWrite(M_R_PWM, 200);
+            } else {
+                autonomousMode = false;  // Останавливаемся если не нашли подъем
+            }
+        } else {
+            // Движение в режиме подъема
+            if (currentTime - climbingStartTime < MAX_CLIMB_TIME) {
+                digitalWrite(M_L_INA, HIGH);
+                digitalWrite(M_L_INB, LOW);
+                digitalWrite(M_R_INA, HIGH);
+                digitalWrite(M_R_INB, LOW);
+                analogWrite(M_L_PWM, 200);
+                analogWrite(M_R_PWM, 200);
+            } else {
+                autonomousMode = false;  // Останавливаемся по таймауту
+            }
+        }
+    }
 }
