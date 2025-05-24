@@ -27,7 +27,7 @@ byte buttonByte1, buttonByte2;
 byte packedShoulder;
 int lift_servo_angle = 90;
 int gripper_angle = 90;
-int rotate_grip = 90;
+int rotate_grip_angle = 90;
 // Буфер для приема пакета
 byte packetBuffer[PACKET_LENGTH];
 int packetIndex = 0; // Индекс текущего байта в буфере
@@ -46,8 +46,8 @@ int angle_balance = 90;
     bool qr_mode;
     bool line_mode;
 
-uint8_t l_trigger=false;       // младшие 4 бита — левый триггер
-uint8_t r_trigger=false;
+int l_trigger=0;       // младшие 4 бита — левый триггер
+int r_trigger=0;
 
 const int servoPin = 32;
 Servo r_balance_servo;
@@ -126,8 +126,8 @@ void unpackButtons() {
      line_mode = (buttonByte2 & (1 << 4)) != 0; // Line Mode
 
     
-    uint8_t l_trigger = packedShoulder & 0x0F;          // младшие 4 бита — левый триггер
-    uint8_t r_trigger = (packedShoulder >> 4) & 0x0F;
+    l_trigger = packedShoulder & 0x0F;          // младшие 4 бита — левый триггер
+    r_trigger = (packedShoulder >> 4) & 0x0F;
 }
 
 void loop() {
@@ -205,23 +205,23 @@ void loop() {
                 if (dpad_right == true && lift_servo_angle > 20) {
                     lift_servo_angle-=2;
                 }
-                /// на текщий коммит вот так работает по сюда
-                if ( right_button == true &&   gripper_angle < 155) {
-                    gripper_angle+=2;
+                
+                if ( right_button == true &&   gripper_angle < 152) {
+                    gripper_angle+=3;
                     
                 }
-                if ( right_button== true &&  gripper_angle > 80) {
-                    gripper_angle-=2;
+                if ( left_button== true &&  gripper_angle > 83) {
+                    gripper_angle-=3;
                 }
 
 
-                ////
-                if ( l_trigger > 2 &&  rotate_grip < 180) {
-                    rotate_grip+=2;
+                /////// на текщий коммит вот так работает по сюда
+                if ( l_trigger > 2 &&  rotate_grip_angle < 180) {
+                    rotate_grip_angle+=2;
                     
                 }
-                if ( r_trigger > 2 &&  rotate_grip > 0) {
-                    rotate_grip-=2;
+                if ( r_trigger > 2 &&  rotate_grip_angle > 2) {
+                    rotate_grip_angle-=2;
                 }
 
                 
@@ -235,7 +235,8 @@ void loop() {
     l_balance_servo.write(180 - angle_balance);
     gripper_servo.write(gripper_angle);
     lift_servo.write(lift_servo_angle);  
-    rotate_grip_servo.write(rotate_grip);
+    //Serial.println(packedShoulder);
+    rotate_grip_servo.write(rotate_grip_angle);
   
 
    
