@@ -41,9 +41,9 @@ bool button_dpad_down;
 const int servoPin = 32;
 Servo r_balance_servo;
 Servo l_balance_servo;
-// Servo gripper_servo;
-// Servo rotate_grip_servo;
-// Servo lift_servo;
+Servo gripper_servo;
+Servo rotate_grip_servo;
+Servo lift_servo;
 // Настройки WiFi
 const char* ssid = "ESP32_AP_KLAB"; // Имя вашей сети
 const char* password = "1122334455"; // Пароль вашей сети
@@ -74,15 +74,23 @@ void setup() {
     pinMode(M_R_INB, OUTPUT);
     ESP32PWM::allocateTimer(0);
     ESP32PWM::allocateTimer(1);
-  
+    ESP32PWM::allocateTimer(2);
+    ESP32PWM::allocateTimer(3);
+    
     // Инициализация ШИМ
     ledcSetup(0, 1000, 8);  // Канал 0, частота 1кГц, 8 бит
     ledcSetup(1, 1000, 8);  // Канал 1, частота 1кГц, 8 бит
     r_balance_servo.attach(servoPin);
-    l_balance_servo.attach(13);
+    l_balance_servo.attach(13); 
+    gripper_servo.attach(14);// close 155 open 80
+    rotate_grip_servo.attach(4);// 0 - 180 home 90
+
+
+
+
     r_balance_servo.write(angle_balance);
     l_balance_servo.write(angle_balance);
-
+    gripper_servo.write(90);
     // Запуск WiFi в режиме точки доступа
     WiFi.softAP(ssid, password);
     udp.begin(localPort);
@@ -174,4 +182,13 @@ void loop() {
     // Обновление положения сервомоторов
     r_balance_servo.write(angle_balance);
     l_balance_servo.write(180 - angle_balance);
+    rotate_grip_servo.write(0);
+    delay(2000);
+    yield();
+     rotate_grip_servo.write(90);    
+    delay(2000);
+    yield();
+    rotate_grip_servo.write(180);
+    delay(2000);
+    yield();
 }
