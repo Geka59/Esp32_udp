@@ -34,6 +34,10 @@ int rotate_grip_angle = 90;
 byte packetBuffer[PACKET_LENGTH];
 int packetIndex = 0; // Индекс текущего байта в буфере
 int angle_balance = 90;
+bool old_b=false;
+uint32_t lastButtonPress = 0;  // Время последнего нажатия кнопки
+const uint32_t DEBOUNCE_DELAY = 200;  // Задержка от дребезга в миллисекундах
+bool manipulatorState = false;  // Состояние манипулятора (false - первое положение, true - второе)
 
     bool a_button;
     bool b_button;
@@ -232,14 +236,26 @@ void loop() {
                 if ( r_trigger > 2 &&  rotate_grip_angle > 2) {
                     rotate_grip_angle-=2;
                 }
-                if (b_button==true){
-                        angle_balance=90;
-                        gripper_angle=80;
-                        lift_servo_angle=70;
-                        rotate_grip_angle=90;
 
+                // Обработка переключения состояний манипулятора с защитой от дребезга
+                if (b_button && (millis() - lastButtonPress > DEBOUNCE_DELAY)) {
+                    lastButtonPress = millis();
+                    manipulatorState = !manipulatorState;  // Переключаем состояние
+                    
+                    if (manipulatorState) {
+                        // Первое положение
+                        angle_balance = 90;
+                        gripper_angle = 80;
+                        lift_servo_angle = 70;
+                        rotate_grip_angle = 90;
+                    } else {
+                        // Второе положение
+                        angle_balance = 90;
+                        gripper_angle = 80;
+                        lift_servo_angle = 175;
+                        rotate_grip_angle = 90;
+                    }
                 }
-
                 
             }
         }
