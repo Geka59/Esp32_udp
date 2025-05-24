@@ -20,6 +20,8 @@
 const byte START_BYTE = 255;
 const int PACKET_LENGTH = 9; // 1 стартовый байт + 7 байт данных + 1 байт CRC
 uint32_t tmr_balance;
+uint32_t lastPacketTime = 0; // Время последнего получения пакета
+const uint32_t FAILSAFE_TIMEOUT = 400; // Таймаут failsafe в миллисекундах
 
 // Переменные для хранения принятых данных
 byte rStickX, rStickY, lStickX, lStickY;
@@ -55,9 +57,13 @@ Servo l_balance_servo;
 Servo gripper_servo;
 Servo rotate_grip_servo;
 Servo lift_servo;
-// Настройки WiFi
-const char* ssid = "ESP32_AP_KLAB"; // Имя вашей сети
-const char* password = "1122334455"; // Пароль вашей сети
+const char* ssid = "K-Lab_Robot"; // Имя вашей сети
+const char* password = "allhailklab"; // Пароль вашей сети
+
+
+// // Настройки WiFi
+// const char* ssid = "ESP32_AP_KLAB"; // Имя вашей сети
+// const char* password = "1122334455"; // Пароль вашей сети
 WiFiUDP udp;
 const int localPort = 12345; // Порт для приема UDP пакетов
 
@@ -83,11 +89,7 @@ void setup() {
     pinMode(M_R_PWM, OUTPUT);
     pinMode(M_R_INA, OUTPUT);
     pinMode(M_R_INB, OUTPUT);
-    ESP32PWM::allocateTimer(0);
-    ESP32PWM::allocateTimer(1);
-    ESP32PWM::allocateTimer(2);
-    ESP32PWM::allocateTimer(3);
-    ESP32PWM::allocateTimer(4);
+
     // Инициализация ШИМ
     ledcSetup(0, 1000, 8);  // Канал 0, частота 1кГц, 8 бит
     ledcSetup(1, 1000, 8);  // Канал 1, частота 1кГц, 8 бит
@@ -105,10 +107,15 @@ void setup() {
     gripper_servo.write(90);
     rotate_grip_servo.write(90);
     // Запуск WiFi в режиме точки доступа
-    WiFi.softAP(ssid, password);
+    WiFi.begin(ssid, password);
+    Serial.print("Подключение к WiFi");
+    while (WiFi.status() != WL_CONNECTED) {
+        delay(500);
+        Serial.print(".");
+    }
+    Serial.println("Подключено к WiFi. IP адрес: ");
+    Serial.println(WiFi.localIP());
     udp.begin(localPort);
-    Serial.print("Точка доступа запущена. IP адрес: ");
-    Serial.println(WiFi.softAPIP());
 }
 
 void unpackButtons() {
@@ -137,6 +144,7 @@ void loop() {
     
     if (packetSize >= PACKET_LENGTH) {
         udp.read(incomingPacket, PACKET_LENGTH); // Чтение пакета
+         // Обновляем время последнего получения пакета
 
         // 1. Поиск стартового байта
         if (incomingPacket[0] == START_BYTE) {
@@ -157,6 +165,7 @@ void loop() {
 
             // 4. Проверка CRC
             if (received_crc == calculated_crc) {
+                lastPacketTime = millis();
                 // CRC совпала, парсим данные
                 rStickX = packetBuffer[1];
                 rStickY = packetBuffer[2];
@@ -223,10 +232,23 @@ void loop() {
                 if ( r_trigger > 2 &&  rotate_grip_angle > 2) {
                     rotate_grip_angle-=2;
                 }
+                if (b_button==true){
+                        angle_balance=90;
+                        gripper_angle=80;
+                        lift_servo_angle=70;
+                        rotate_grip_angle=90;
+
+                }
 
                 
             }
         }
+    }
+    
+    // Проверка failsafe
+    if (millis() - lastPacketTime > FAILSAFE_TIMEOUT) {
+        rStickY = 127;
+        lStickY = 127;
     }
     
     // Обновление положения сервомоторов
