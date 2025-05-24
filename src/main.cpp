@@ -25,7 +25,7 @@ uint32_t tmr_balance;
 byte rStickX, rStickY, lStickX, lStickY;
 byte buttonByte1, buttonByte2;
 byte packedShoulder;
-
+int lift_servo_angle=90;
 // Буфер для приема пакета
 byte packetBuffer[PACKET_LENGTH];
 int packetIndex = 0; // Индекс текущего байта в буфере
@@ -62,7 +62,7 @@ byte calculate_crc(byte* data, int len) {
 }
 
 void setup() {
-    //Serial.begin(115200);
+    Serial.begin(115200);
     //SerialPort2.begin(57600, SERIAL_8N1, RXD2, TXD2); 
 
     // Настройка пинов моторов
@@ -76,7 +76,7 @@ void setup() {
     ESP32PWM::allocateTimer(1);
     ESP32PWM::allocateTimer(2);
     ESP32PWM::allocateTimer(3);
-    
+    ESP32PWM::allocateTimer(4);
     // Инициализация ШИМ
     ledcSetup(0, 1000, 8);  // Канал 0, частота 1кГц, 8 бит
     ledcSetup(1, 1000, 8);  // Канал 1, частота 1кГц, 8 бит
@@ -84,6 +84,7 @@ void setup() {
     l_balance_servo.attach(13); 
     gripper_servo.attach(14);// close 155 open 80
     rotate_grip_servo.attach(4);// 0 - 180 home 90
+    lift_servo.attach(18);// down 20  up 175
 
 
 
@@ -91,6 +92,7 @@ void setup() {
     r_balance_servo.write(angle_balance);
     l_balance_servo.write(angle_balance);
     gripper_servo.write(90);
+    rotate_grip_servo.write(90);
     // Запуск WiFi в режиме точки доступа
     WiFi.softAP(ssid, password);
     udp.begin(localPort);
@@ -175,20 +177,31 @@ void loop() {
                     angle_balance--;
                     tmr_balance = millis();
                 }
+                if (button_dpad_up == 1 && lift_servo_angle < 180) {
+                    lift_servo_angle++;
+                    
+                }
+                if (button_dpad_down == 1 && lift_servo_angle > 0) {
+                    lift_servo_angle--;
+                }
+                
+                
             }
         }
     }
     
     // Обновление положения сервомоторов
+   
     r_balance_servo.write(angle_balance);
     l_balance_servo.write(180 - angle_balance);
-    rotate_grip_servo.write(0);
-    delay(2000);
+    delay(400);
+    //lift_servo.write(lift_servo_angle);
+    //lift_servo.write(20);
+    //delay(1000);
     yield();
-     rotate_grip_servo.write(90);    
-    delay(2000);
-    yield();
-    rotate_grip_servo.write(180);
-    delay(2000);
-    yield();
+    lift_servo.write(175);  
+    delay(2000); 
+    yield(); 
+
+   
 }
