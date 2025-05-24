@@ -3,6 +3,13 @@
 #include <ESP32Servo.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
+#include "MPU6050_6Axis_MotionApps20.h"
+#include "I2Cdev.h"
+
+MPU6050 mpu;
+
+uint8_t fifoBuffer[45];         // буфер
+
 
 //HardwareSerial SerialPort2(2); // use UART2
 #define RXD2 16
@@ -63,7 +70,7 @@ Servo rotate_grip_servo;
 Servo lift_servo;
 const char* ssid = "K-Lab_Robot"; // Имя вашей сети
 const char* password = "allhailklab"; // Пароль вашей сети
-
+uint32_t tmr_mp;
 
 // // Настройки WiFi
 // const char* ssid = "ESP32_AP_KLAB"; // Имя вашей сети
@@ -85,7 +92,10 @@ byte calculate_crc(byte* data, int len) {
 void setup() {
     Serial.begin(115200);
     //SerialPort2.begin(57600, SERIAL_8N1, RXD2, TXD2); 
-
+    Wire.begin();
+     mpu.initialize();
+    mpu.dmpInitialize();
+    mpu.setDMPEnabled(true);
     // Настройка пинов моторов
     pinMode(M_L_PWM, OUTPUT);
     pinMode(M_L_INA, OUTPUT);
@@ -275,7 +285,28 @@ void loop() {
     lift_servo.write(lift_servo_angle);  
     //Serial.println(packedShoulder);
     rotate_grip_servo.write(rotate_grip_angle);
-  
+    if (millis() - tmr_mp >= 25) {  // таймер на 11 мс (на всякий случай)
+    if (mpu.dmpGetCurrentFIFOPacket(fifoBuffer)) {
+      // переменные для расчёта (ypr можно вынести в глобал)
+      Quaternion q;
+      VectorFloat gravity;
+      float ypr[3];
+
+      // расчёты
+      mpu.dmpGetQuaternion(&q, fifoBuffer);
+      mpu.dmpGetGravity(&gravity, &q);
+      mpu.dmpGetYawPitchRoll(ypr, &q, &gravity);
+
+      Serial.print(degrees(ypr[0])); // вокруг оси Z
+      Serial.print(',');
+      Serial.print(degrees(ypr[1])); // вокруг оси Y
+      Serial.print(',');
+      Serial.print(degrees(ypr[2])); // вокруг оси X
+      Serial.println();
+
+      tmr_mp = millis();  // сброс таймера
+    }
+  }
 
    
 }
