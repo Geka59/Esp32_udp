@@ -25,18 +25,29 @@ uint32_t tmr_balance;
 byte rStickX, rStickY, lStickX, lStickY;
 byte buttonByte1, buttonByte2;
 byte packedShoulder;
-int lift_servo_angle=90;
+int lift_servo_angle = 90;
+int gripper_angle = 90;
+int rotate_grip = 90;
 // Буфер для приема пакета
 byte packetBuffer[PACKET_LENGTH];
 int packetIndex = 0; // Индекс текущего байта в буфере
 int angle_balance = 90;
 
-bool button_a; 
-bool button_b; 
-bool button_dpad_up;  
-bool button_dpad_right;
-bool button_dpad_left;
-bool button_dpad_down;
+    bool a_button;
+    bool b_button;
+    bool x_button;
+    bool y_button;
+    bool right_button;
+    bool left_button;
+    bool dpad_up;
+    bool dpad_right;
+    bool dpad_left;
+    bool dpad_down;
+    bool qr_mode;
+    bool line_mode;
+
+uint8_t l_trigger=false;       // младшие 4 бита — левый триггер
+uint8_t r_trigger=false;
 
 const int servoPin = 32;
 Servo r_balance_servo;
@@ -101,12 +112,22 @@ void setup() {
 }
 
 void unpackButtons() {
-    button_a = (buttonByte1 >> 0) & 0x01;
-    button_b = (buttonByte1 >> 1) & 0x01;
-    button_dpad_up = (buttonByte1 >> 6) & 0x01;
-    button_dpad_right = (buttonByte2 >> 0) & 0x01;
-    button_dpad_left = (buttonByte2 >> 1) & 0x01;
-    button_dpad_down = (buttonByte2 >> 2) & 0x01;
+     a_button = ( buttonByte1 & (1 << 0)) != 0; // кнопка A
+     b_button = ( buttonByte1 & (1 << 1)) != 0; // кнопка B
+     x_button = ( buttonByte1 & (1 << 2)) != 0; // кнопка X
+     y_button = ( buttonByte1 & (1 << 3)) != 0; // кнопка Y
+     right_button = ( buttonByte1 & (1 << 4)) != 0; // кнопка Right
+     left_button = ( buttonByte1 & (1 << 5)) != 0; // кнопка Left
+     dpad_up = (buttonByte1 & (1 << 6)) != 0; // D-Pad Up
+     dpad_right = (buttonByte2 & (1 << 0)) != 0; // D-Pad Right
+     dpad_left = (buttonByte2 & (1 << 1)) != 0; // D-Pad Left
+     dpad_down = (buttonByte2 & (1 << 2)) != 0; // D-Pad Down
+     qr_mode = (buttonByte2 & (1 << 3)) != 0; // QR Mode
+     line_mode = (buttonByte2 & (1 << 4)) != 0; // Line Mode
+
+    
+    uint8_t l_trigger = packedShoulder & 0x0F;          // младшие 4 бита — левый триггер
+    uint8_t r_trigger = (packedShoulder >> 4) & 0x0F;
 }
 
 void loop() {
@@ -168,23 +189,41 @@ void loop() {
                     analogWrite(M_R_PWM, 2 * (127 - rStickY));
                 }
 
-                // Управление сервом
-                if (button_dpad_right == 1 && angle_balance < 130) {
+            
+                if (dpad_up == true && angle_balance < 130) {
                     angle_balance++;
-                    tmr_balance = millis();
-                }
-                if (button_dpad_left == 1 && angle_balance > 33) {
-                    angle_balance--;
-                    tmr_balance = millis();
-                }
-                if (button_dpad_up == 1 && lift_servo_angle < 180) {
-                    lift_servo_angle++;
                     
                 }
-                if (button_dpad_down == 1 && lift_servo_angle > 0) {
-                    lift_servo_angle--;
+                if (dpad_down == true && angle_balance > 33) {
+                    angle_balance--;
+                    
                 }
-                
+                if (dpad_left == true && lift_servo_angle < 175) {
+                    lift_servo_angle+=2;
+                    
+                }
+                if (dpad_right == true && lift_servo_angle > 20) {
+                    lift_servo_angle-=2;
+                }
+                /// на текщий коммит вот так работает по сюда
+                if ( right_button == true &&   gripper_angle < 155) {
+                    gripper_angle+=2;
+                    
+                }
+                if ( right_button== true &&  gripper_angle > 80) {
+                    gripper_angle-=2;
+                }
+
+
+                ////
+                if ( l_trigger > 2 &&  rotate_grip < 180) {
+                    rotate_grip+=2;
+                    
+                }
+                if ( r_trigger > 2 &&  rotate_grip > 0) {
+                    rotate_grip-=2;
+                }
+
                 
             }
         }
@@ -194,14 +233,10 @@ void loop() {
    
     r_balance_servo.write(angle_balance);
     l_balance_servo.write(180 - angle_balance);
-    delay(400);
-    //lift_servo.write(lift_servo_angle);
-    //lift_servo.write(20);
-    //delay(1000);
-    yield();
-    lift_servo.write(175);  
-    delay(2000); 
-    yield(); 
+    gripper_servo.write(gripper_angle);
+    lift_servo.write(lift_servo_angle);  
+    rotate_grip_servo.write(rotate_grip);
+  
 
    
 }
