@@ -87,6 +87,7 @@ const float CLIMB_THRESHOLD = 20.0;  // Пороговый угол в град�
 const uint32_t INITIAL_MOVE_TIME = 5000;  // 5 секунд начального движения
 const uint32_t CLIMB_CHECK_TIME = 500;  // 500 мс проверки окончания подъема
 const uint32_t MAX_CLIMB_TIME = 10000;  // 10 секунд максимального подъема
+float currentAngle = 0.0;  // Глобальная переменная для хранения текущего угла
 
 byte calculate_crc(byte* data, int len) {
     byte crc = 0;
@@ -159,6 +160,36 @@ void unpackButtons() {
     
     l_trigger = packedShoulder & 0x0F;          // младшие 4 бита — левый триггер
     r_trigger = (packedShoulder >> 4) & 0x0F;
+}
+
+void processMPUData() {
+    if (autonomousMode && mpu.dmpGetCurrentFIFOPacket(fifoBuffer)) {
+        Quaternion q;
+        VectorFloat gravity;
+        float ypr[3];
+
+        mpu.dmpGetQuaternion(&q, fifoBuffer);
+        mpu.dmpGetGravity(&gravity, &q);
+        mpu.dmpGetYawPitchRoll(ypr, &q, &gravity);
+
+        float currentAngle = degrees(ypr[1]);
+        
+        // Проверка угла в автономном режиме
+        if (!climbingDetected && currentAngle > CLIMB_THRESHOLD) {
+            climbingDetected = true;
+            climbingStartTime = millis();
+        } else if (climbingDetected) {
+            if (currentAngle < CLIMB_THRESHOLD) {
+                uint32_t timeBelowThreshold = millis();
+                if (timeBelowThreshold - climbingStartTime > CLIMB_CHECK_TIME) {
+                    autonomousMode = false;  // Завершаем подъем
+                }
+            }
+        }
+
+        Serial.print(currentAngle);
+        Serial.print(',');
+    }
 }
 
 void loop() {
@@ -298,36 +329,8 @@ void loop() {
 
     
     if (millis() - tmr_mp >= 25) {
-        if (mpu.dmpGetCurrentFIFOPacket(fifoBuffer)) {
-            Quaternion q;
-            VectorFloat gravity;
-            float ypr[3];
-
-            mpu.dmpGetQuaternion(&q, fifoBuffer);
-            mpu.dmpGetGravity(&gravity, &q);
-            mpu.dmpGetYawPitchRoll(ypr, &q, &gravity);
-
-            float currentAngle = degrees(ypr[1]);
-            
-            // Проверка угла в автономном режиме
-            if (autonomousMode) {
-                if (!climbingDetected && currentAngle > CLIMB_THRESHOLD) {
-                    climbingDetected = true;
-                    climbingStartTime = millis();
-                } else if (climbingDetected) {
-                    if (currentAngle < CLIMB_THRESHOLD) {
-                        uint32_t timeBelowThreshold = millis();
-                        if (timeBelowThreshold - climbingStartTime > CLIMB_CHECK_TIME) {
-                            autonomousMode = false;  // Завершаем подъем
-                        }
-                    }
-                }
-            }
-
-            Serial.print(currentAngle);
-            Serial.print(',');
-            tmr_mp = millis();
-        }
+        processMPUData();
+        tmr_mp = millis();
     }
 
     if (y_button && (millis() - lastButtonPress > DEBOUNCE_DELAY)) {
