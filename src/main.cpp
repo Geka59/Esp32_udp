@@ -85,7 +85,7 @@ bool climbingDetected = false;
 uint32_t climbingStartTime = 0;
 const float CLIMB_THRESHOLD = 20.0;  // Пороговый угол в градусах
 const uint32_t INITIAL_MOVE_TIME = 5000;  // 5 секунд начального движения
-const uint32_t CLIMB_CHECK_TIME = 500;  // 500 мс проверки окончания подъема
+const uint32_t CLIMB_CHECK_TIME = 900;  // 500 мс проверки окончания подъема
 const uint32_t MAX_CLIMB_TIME = 10000;  // 10 секунд максимального подъема
 float currentAngle = 0.0;  // Глобальная переменная для хранения текущего угла
 
@@ -131,13 +131,20 @@ void setup() {
     l_balance_servo.write(angle_balance);
     gripper_servo.write(90);
     rotate_grip_servo.write(90);
+WiFi.mode(WIFI_AP);
+
+    WiFi.setSleep(false); // Отключите энергосбережение
+WiFi.setAutoReconnect(true); // Автоподключение
+WiFi.setTxPower(WIFI_POWER_19_5dBm);
+
+WiFi.softAP(ssid,password);
     // Запуск WiFi в режиме точки доступа
-    WiFi.begin(ssid, password);
-    Serial.print("Подключение к WiFi");
-    while (WiFi.status() != WL_CONNECTED) {
-        delay(500);
-        Serial.print(".");
-    }
+    //WiFi.begin(ssid, password);
+    //Serial.print("Подключение к WiFi");
+    //while (WiFi.status() != WL_CONNECTED) {
+     //   delay(500);
+       // Serial.print(".");
+    //}
     Serial.println("Подключено к WiFi. IP адрес: ");
     Serial.println(WiFi.localIP());
     udp.begin(localPort);
@@ -328,10 +335,7 @@ void loop() {
     rotate_grip_servo.write(rotate_grip_angle);
 
     
-    if (millis() - tmr_mp >= 25) {
-        processMPUData();
-        tmr_mp = millis();
-    }
+    
 
     if (y_button && (millis() - lastButtonPress > DEBOUNCE_DELAY)) {
         lastButtonPress = millis();
@@ -345,6 +349,10 @@ void loop() {
 
     // Автономный режим
     if (autonomousMode) {
+        if (millis() - tmr_mp >= 25) {
+        processMPUData();
+        tmr_mp = millis();
+    }
         uint32_t currentTime = millis();
         
         if (!climbingDetected) {
