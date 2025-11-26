@@ -5,10 +5,29 @@
 #include <WiFiUdp.h>
 #include "MPU6050_6Axis_MotionApps20.h"
 #include "I2Cdev.h"
+#include <PCA9685.h>
 
 MPU6050 mpu;
+PCA9685 pwm(0x40);
 
 uint8_t fifoBuffer[45];         // буфер
+
+// === КАЛИБРОВКА ДЛЯ СЕРВЫ 270° ===
+#define SERVO_MIN_270  102   // ~0°
+#define SERVO_MAX_270  512   // ~270°
+
+void servoWrite270(uint8_t channel, int angle) {
+  angle = constrain(angle, 0, 270);
+  uint16_t pulse = map(angle, 0, 270, SERVO_MIN_270, SERVO_MAX_270);
+  pwm.setChannelPWM(channel, pulse);
+}
+
+void servoWrite180(uint8_t channel, int angle) {
+  angle = constrain(angle, 0, 180);
+  uint16_t pulse = map(angle, 0, 180, SERVO_MIN_270, SERVO_MAX_270);
+  pwm.setChannelPWM(channel, pulse);
+}
+
 
 
 //HardwareSerial SerialPort2(2); // use UART2
@@ -34,9 +53,10 @@ const uint32_t FAILSAFE_TIMEOUT = 400; // Таймаут failsafe в милли�
 byte rStickX, rStickY, lStickX, lStickY;
 byte buttonByte1, buttonByte2;
 byte packedShoulder;
-int lift_servo_angle = 90;
+int lift_servo_angle = 266;
 int gripper_angle = 90;
 int rotate_grip_angle = 90;
+int rotate_down_angle=135;
 // Буфер для приема пакета
 byte packetBuffer[PACKET_LENGTH];
 int packetIndex = 0; // Индекс текущего байта в буфере
@@ -61,7 +81,7 @@ bool manipulatorState = false;  // Состояние манипулятора (
 
 int l_trigger=0;       // младшие 4 бита — левый триггер
 int r_trigger=0;
-
+// Для сервы поворота главного звена манипулятора 266 это home, она инвертирована, а край 30 
 const int servoPin = 32;
 Servo r_balance_servo;
 Servo l_balance_servo;
@@ -88,6 +108,7 @@ const uint32_t INITIAL_MOVE_TIME = 5000;  // 5 секунд начального
 const uint32_t CLIMB_CHECK_TIME = 900;  // 500 мс проверки окончания подъема
 const uint32_t MAX_CLIMB_TIME = 10000;  // 10 секунд максимального подъема
 float currentAngle = 0.0;  // Глобальная переменная для хранения текущего угла
+const int start_ang_kin = 90;
 
 byte calculate_crc(byte* data, int len) {
     byte crc = 0;
@@ -99,6 +120,7 @@ byte calculate_crc(byte* data, int len) {
     }
     return crc;
 }
+
 
 void setup() {
     Serial.begin(115200);
@@ -120,17 +142,20 @@ void setup() {
     ledcSetup(1, 1000, 8);  // Канал 1, частота 1кГц, 8 бит
     r_balance_servo.attach(servoPin);
     l_balance_servo.attach(13); 
-    gripper_servo.attach(14);// close 155 open 80
-    rotate_grip_servo.attach(4);// 0 - 180 home 90
-    lift_servo.attach(18);// down 20  up 175
 
-
-
+    pwm.init();          // Инициализация без аргументов (дефолтные режимы)
+    pwm.setPWMFrequency(50);  // 50 Гц для серво (20 мс период)
+    
+    servoWrite270(15, lift_servo_angle); // нижнее звено 
+    servoWrite180(14, lift_servo_angle-86); // 2 звено обратной кинематики  
+    servoWrite180(13,rotate_grip_angle); //воворот хваталки
+    servoWrite180(12,gripper_angle);// захват ++ это захват (70 край зад, 150 край захват )
+    servoWrite270(11,135);// поворот
 
     r_balance_servo.write(angle_balance);
     l_balance_servo.write(angle_balance);
-    gripper_servo.write(90);
-    rotate_grip_servo.write(90);
+    //gripper_servo.write(90);
+    //rotate_grip_servo.write(90);
 WiFi.mode(WIFI_AP);
 
     WiFi.setSleep(false); // Отключите энергосбережение
@@ -260,41 +285,52 @@ void loop() {
                     analogWrite(M_R_PWM, 2 * (127 - rStickY));
                 }
 
-            
-                if (dpad_up == true && angle_balance < 130) {
-                    angle_balance++;
-                    
-                }
-                if (dpad_down == true && angle_balance > 33) {
-                    angle_balance--;
-                    
-                }
-                if (dpad_left == true && lift_servo_angle < 175) {
-                    lift_servo_angle+=2;
-                    
-                }
-                if (dpad_right == true && lift_servo_angle > 20) {
-                    lift_servo_angle-=2;
-                }
-                
-                if ( right_button == true &&   gripper_angle < 152) {
+    
+                if ( right_button == true &&  gripper_angle <= 147) {
                     gripper_angle+=3;
                     
                 }
-                if ( left_button== true &&  gripper_angle > 83) {
+                if ( left_button== true &&  gripper_angle >= 73) {
                     gripper_angle-=3;
                 }
 
 
-                /////// на текщий коммит вот так работает по сюда
-                if ( l_trigger > 2 &&  rotate_grip_angle < 180) {
-                    rotate_grip_angle+=2;
+                
+                if ( l_trigger > 2 &&  rotate_down_angle <= 278) {
+                    rotate_down_angle+=2;
                     
                 }
-                if ( r_trigger > 2 &&  rotate_grip_angle > 2) {
-                    rotate_grip_angle-=2;
+                if ( r_trigger > 2 &&  rotate_down_angle >= 2) {
+                    rotate_down_angle-=2;
                 }
 
+
+                if (dpad_right == true && rotate_grip_angle <= 178) {
+                    rotate_grip_angle+=2;
+                }
+                if (dpad_left == true && rotate_grip_angle >= 2) {
+                    rotate_grip_angle-=2;
+                } 
+
+                
+
+                if (a_button==0) { /// обертка для ARM/Balance stare
+                    if (((rotate_down_angle>155) || (rotate_down_angle<115)) && (lift_servo_angle<=120)){
+                        lift_servo_angle=122;}
+
+                      if (dpad_down == true && lift_servo_angle < 264) {
+                    lift_servo_angle+=2;}
+                    if (dpad_up == true && lift_servo_angle >= 32) {
+                    lift_servo_angle-=2; }
+                       }
+                else {
+                    if (dpad_up == true && angle_balance < 130) {
+                    angle_balance++;}
+                    if (dpad_down == true && angle_balance > 33) {
+                    angle_balance--; }
+                }
+
+               
                 // Обработка переключения состояний манипулятора с защитой от дребезга
                 if (b_button && (millis() - lastButtonPress > DEBOUNCE_DELAY)) {
                     lastButtonPress = millis();
@@ -326,14 +362,30 @@ void loop() {
     }
     
     // Обновление положения сервомоторов
-   
+     if (line_mode==1){// положение в режиме линии
+                    lift_servo_angle=110;
+                    servoWrite270(15, lift_servo_angle); // нижнее звено 
+                    servoWrite180(14, 110); // 2 звено обратной кинематики  
+                    servoWrite180(13,90); //воворот хваталки
+                    servoWrite180(12,70);// захват ++ это захват (70 край зад, 150 край захват )
+                    servoWrite270(11,135);// поворо
+                    angle_balance=153;
+                    r_balance_servo.write(angle_balance);
+                    l_balance_servo.write(180 - angle_balance);
+                }
+    else{
     r_balance_servo.write(angle_balance);
     l_balance_servo.write(180 - angle_balance);
-    gripper_servo.write(gripper_angle);
-    lift_servo.write(lift_servo_angle);  
-    //Serial.println(packedShoulder);
-    rotate_grip_servo.write(rotate_grip_angle);
+    servoWrite270(15,  lift_servo_angle); // нижнее звено 
+    servoWrite180(14,  lift_servo_angle-86); // 2 звено обратной кинематики  
+    servoWrite180(13,rotate_grip_angle); //воворот хваталки
+    servoWrite180(12,gripper_angle);// захват ++ это захват (70 край зад, 150 край захват )
+    servoWrite270(11,rotate_down_angle);// поворот
+    }
+    
 
+
+    
     
     
 
