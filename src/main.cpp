@@ -99,7 +99,7 @@ WiFiUDP udp;
 const int localPort = 12345; // Порт для приема UDP пакетов
 
 // Переменные для автономного режима
-bool autonomousMode = false;
+bool autonomousMode = false;/////-----------------------------------убрать в false обязательно
 uint32_t autonomousStartTime = 0;
 bool climbingDetected = false;
 uint32_t climbingStartTime = 0;
@@ -205,6 +205,8 @@ void processMPUData() {
         mpu.dmpGetYawPitchRoll(ypr, &q, &gravity);
 
         float currentAngle = degrees(ypr[1]);
+        //Serial.println(degrees(ypr[2]));
+        //float roll_angle = degrees(ypr[2]);
         
         // Проверка угла в автономном режиме
         if (!climbingDetected && currentAngle > CLIMB_THRESHOLD) {
@@ -220,11 +222,15 @@ void processMPUData() {
         }
 
         Serial.print(currentAngle);
-        Serial.print(',');
+        Serial.println(',');
     }
 }
-
+// переворот вправо 90
+// переворот влево -90
 void loop() {
+
+    
+    
     // Чтение данных из UDP
     char incomingPacket[PACKET_LENGTH]; // Буфер для входящего пакета
     int packetSize = udp.parsePacket();
@@ -339,9 +345,10 @@ void loop() {
                     if (manipulatorState) {
                         // Первое положение
                         angle_balance = 90;
-                        gripper_angle = 80;
-                        lift_servo_angle = 70;
+                        gripper_angle = 70;
+                        lift_servo_angle = 266;
                         rotate_grip_angle = 90;
+                        rotate_down_angle=135;
                     } else {
                         // Второе положение
                         angle_balance = 90;
@@ -374,17 +381,17 @@ void loop() {
                     l_balance_servo.write(180 - angle_balance);
                 }
     else{
-    r_balance_servo.write(angle_balance);
-    l_balance_servo.write(180 - angle_balance);
-    servoWrite270(15,  lift_servo_angle); // нижнее звено 
-    servoWrite180(14,  lift_servo_angle-86); // 2 звено обратной кинематики  
-    servoWrite180(13,rotate_grip_angle); //воворот хваталки
-    servoWrite180(12,gripper_angle);// захват ++ это захват (70 край зад, 150 край захват )
-    servoWrite270(11,rotate_down_angle);// поворот
+                r_balance_servo.write(angle_balance);
+                l_balance_servo.write(180 - angle_balance);
+                servoWrite270(15,  lift_servo_angle); // нижнее звено 
+                servoWrite180(14,  lift_servo_angle-86); // 2 звено обратной кинематики  
+                servoWrite180(13,rotate_grip_angle); //воворот хваталки
+                servoWrite180(12,gripper_angle);// захват ++ это захват (70 край зад, 150 край захват )
+                servoWrite270(11,rotate_down_angle);// поворот
     }
     
 
-
+    
     
     
     
@@ -398,7 +405,8 @@ void loop() {
             climbingStartTime = 0;
         }
     }
-
+    
+    
     // Автономный режим
     if (autonomousMode) {
         if (millis() - tmr_mp >= 25) {
