@@ -153,7 +153,7 @@ void setup() {
     servoWrite180(12,gripper_angle);// захват ++ это захват (70 край зад, 150 край захват )
     servoWrite270(11,135);// поворот
 
-    r_balance_servo.write(angle_balance);
+    r_balance_servo.write(angle_balance-5);
     l_balance_servo.write(angle_balance);
     //gripper_servo.write(90);
     //rotate_grip_servo.write(90);
@@ -293,7 +293,7 @@ void loop() {
                 }
 
     
-                if ( right_button == true &&  gripper_angle <= 140) {
+                if ( right_button == true &&  gripper_angle <= 155) {
                     gripper_angle+=3;
                     
                 }
@@ -371,18 +371,18 @@ void loop() {
     
     // Обновление положения сервомоторов
      if (line_mode==1){// положение в режиме линии
-                    lift_servo_angle=140;
+                    lift_servo_angle=155;
                     servoWrite270(15, lift_servo_angle); // нижнее звено 
-                    servoWrite180(14, 125); // 2 звено обратной кинематики  
+                    servoWrite180(14, 115); // 2 звено обратной кинематики  
                     servoWrite180(13,90); //воворот хваталки
                     servoWrite180(12,70);// захват ++ это захват (70 край зад, 150 край захват )
                     servoWrite270(11,135);// поворо
                     angle_balance=153;
-                    r_balance_servo.write(angle_balance);
+                    r_balance_servo.write(angle_balance-5);
                     l_balance_servo.write(180 - angle_balance);
                 }
     else{
-                r_balance_servo.write(angle_balance);
+                r_balance_servo.write(angle_balance-5);
                 l_balance_servo.write(180 - angle_balance);
                 servoWrite270(15,  lift_servo_angle); // нижнее звено 
                 servoWrite180(14,  lift_servo_angle-86); // 2 звено обратной кинематики  
@@ -394,7 +394,7 @@ void loop() {
 
     
     if (x_button){
-        if ( mpu.dmpGetCurrentFIFOPacket(fifoBuffer)) {
+        if (mpu.dmpGetCurrentFIFOPacket(fifoBuffer)) {
         Quaternion q;
         VectorFloat gravity;
         float ypr[3];
@@ -424,9 +424,8 @@ void loop() {
         servoWrite270(15, 110); // нижнее звено 
         servoWrite180(14, 135-70); // 2 звено обратной кинематики
         delay(1000);
-        
         }
-        else{//.......................... на левый борт
+        if (perevorot_angle <= 10) {//.......................... на левый борт
         angle_balance=165; 
         l_balance_servo.write(180 - angle_balance);
         servoWrite270(15, 196); // нижнее звено 
