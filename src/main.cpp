@@ -88,8 +88,8 @@ Servo l_balance_servo;
 Servo gripper_servo;
 Servo rotate_grip_servo;
 Servo lift_servo;
-const char* ssid = "K-Lab_Robot"; // Имя вашей сети
-const char* password = "allhailklab"; // Пароль вашей сети
+const char* ssid = "Keenetic-0335"; // Имя вашей сети
+const char* password = "zBV4B3Wt"; // Пароль вашей сети
 uint32_t tmr_mp;
 
 // // Настройки WiFi
@@ -108,6 +108,7 @@ const uint32_t INITIAL_MOVE_TIME = 5000;  // 5 секунд начального
 const uint32_t CLIMB_CHECK_TIME = 900;  // 500 мс проверки окончания подъема
 const uint32_t MAX_CLIMB_TIME = 10000;  // 10 секунд максимального подъема
 float currentAngle = 0.0;  // Глобальная переменная для хранения текущего угла
+
 const int start_ang_kin = 90;
 
 byte calculate_crc(byte* data, int len) {
@@ -156,13 +157,13 @@ void setup() {
     l_balance_servo.write(angle_balance);
     //gripper_servo.write(90);
     //rotate_grip_servo.write(90);
-WiFi.mode(WIFI_AP);
+    WiFi.mode(WIFI_STA);//AP в точке доступа
 
     WiFi.setSleep(false); // Отключите энергосбережение
 WiFi.setAutoReconnect(true); // Автоподключение
 WiFi.setTxPower(WIFI_POWER_19_5dBm);
-
-WiFi.softAP(ssid,password);
+WiFi.begin(ssid, password);
+//WiFi.softAP(ssid,password);
     // Запуск WiFi в режиме точки доступа
     //WiFi.begin(ssid, password);
     //Serial.print("Подключение к WiFi");
@@ -170,8 +171,8 @@ WiFi.softAP(ssid,password);
      //   delay(500);
        // Serial.print(".");
     //}
-    Serial.println("Подключено к WiFi. IP адрес: ");
-    Serial.println(WiFi.localIP());
+    //Serial.println("Подключено к WiFi. IP адрес: ");
+    //Serial.println(WiFi.localIP());
     udp.begin(localPort);
 }
 
@@ -292,7 +293,7 @@ void loop() {
                 }
 
     
-                if ( right_button == true &&  gripper_angle <= 147) {
+                if ( right_button == true &&  gripper_angle <= 140) {
                     gripper_angle+=3;
                     
                 }
@@ -370,9 +371,9 @@ void loop() {
     
     // Обновление положения сервомоторов
      if (line_mode==1){// положение в режиме линии
-                    lift_servo_angle=110;
+                    lift_servo_angle=140;
                     servoWrite270(15, lift_servo_angle); // нижнее звено 
-                    servoWrite180(14, 110); // 2 звено обратной кинематики  
+                    servoWrite180(14, 125); // 2 звено обратной кинематики  
                     servoWrite180(13,90); //воворот хваталки
                     servoWrite180(12,70);// захват ++ это захват (70 край зад, 150 край захват )
                     servoWrite270(11,135);// поворо
@@ -392,7 +393,66 @@ void loop() {
     
 
     
-    
+    if (x_button){
+        if ( mpu.dmpGetCurrentFIFOPacket(fifoBuffer)) {
+        Quaternion q;
+        VectorFloat gravity;
+        float ypr[3];
+        mpu.dmpGetQuaternion(&q, fifoBuffer);
+        mpu.dmpGetGravity(&gravity, &q);
+        mpu.dmpGetYawPitchRoll(ypr, &q, &gravity);
+        float perevorot_angle = degrees(ypr[2]);
+        angle_balance=165; 
+        if (perevorot_angle >= 70){// пререворот на правый борт
+        angle_balance=165; 
+        r_balance_servo.write(angle_balance);
+        servoWrite270(15, 196); // нижнее звено 
+        servoWrite180(14, 0); // 2 звено обратной кинематики  
+        servoWrite180(13,90); //воворот хваталки
+        servoWrite180(12,70);// захват ++ это захват (70 край зад, 150 край захват )
+        servoWrite270(11,135);// поворот
+        delay(700);
+        servoWrite270(11,35);
+        delay(1000);
+        servoWrite270(15, 260); // нижнее звено 
+        servoWrite180(14, 180); // 2 звено обратной кинематики  
+        delay(500);
+        angle_balance=90; 
+        r_balance_servo.write(angle_balance);
+        delay(700);
+        servoWrite180(12,135);// захват ++ это захват (70 край зад, 150 край захват )
+        servoWrite270(15, 110); // нижнее звено 
+        servoWrite180(14, 135-70); // 2 звено обратной кинематики
+        delay(1000);
+        
+        }
+        else{//.......................... на левый борт
+        angle_balance=165; 
+        l_balance_servo.write(180 - angle_balance);
+        servoWrite270(15, 196); // нижнее звено 
+        servoWrite180(14, 0); // 2 звено обратной кинематики  
+        servoWrite180(13,90); //воворот хваталки
+        servoWrite180(12,70);// захват ++ это захват (70 край зад, 150 край захват )
+        servoWrite270(11,135);// поворот
+        delay(700);
+        servoWrite270(11,235);
+        delay(1000);
+        servoWrite270(15, 260); // нижнее звено 
+        servoWrite180(14, 180); // 2 звено обратной кинематики  
+        delay(500);
+        angle_balance=90; 
+        l_balance_servo.write(180 - angle_balance);
+        delay(700);
+        servoWrite180(12,135);// захват ++ это захват (70 край зад, 150 край захват )
+        servoWrite270(15, 110); // нижнее звено 
+        servoWrite180(14, 135-70); // 2 звено обратной кинематики
+        delay(1000);
+        }
+        x_button=0;
+    } 
+    x_button=0;
+    return;
+    }
     
     
 
